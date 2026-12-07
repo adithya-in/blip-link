@@ -59,7 +59,7 @@ One Gerber set, two BOMs.
 | Power | 2S LiPo 6.0–8.4 V → 3.3 V 2 A buck; external balance charger |
 | Current | ≈ 150 mA average streaming, ≈ 2 mA extra when the pot rail is on |
 | Board | 38 × 55 mm, 2-layer, 1.6 mm, 4 × M2 |
-| BOM | ≈ ₹950–1,100 per board at qty 5–10, sticks excluded |
+| BOM | ≈ ₹900–1,100 per board at qty 5–10, sticks excluded |
 
 Pin map: [`docs/pinout.md`](docs/pinout.md) · connections:
 [`hardware/netlist.md`](hardware/netlist.md) · BOM: [`hardware/`](hardware/)

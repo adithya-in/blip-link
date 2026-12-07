@@ -41,7 +41,7 @@ Buck pin order (SOT-23-6 DDC): 1 GND, 2 SW, 3 VIN, 4 FB, 5 EN, 6 VBST.
 | 3V3_F | `FB1.2` | `Q1.S`, `R10.1` | All | Q1 source |
 | 3V3_A | `Q1.D` | `C13.1`, `C14.1`, `J4.1`, `J5.1`, `J6.1`, `J7.1` | All | switched pot rail |
 | GND | `C13.2`, `C14.2`, `J4.2`, `J5.2`, `J6.3`, `J7.3` | `GND` | All | |
-| RAIL_EN | `Q1.G` | `R10.2`, `R11.1` | All | R10 100 kΩ to 3V3 = off at boot |
+| GATE | `Q1.G` | `R10.2`, `R11.1` | All | R10 100 kΩ to 3V3 = off at boot |
 | RAIL_EN | `R11.2` | `U1.IO21` (pin 23) | All | 10 kΩ series; drive low to enable |
 
 ## 3. MCU, reset, boot
