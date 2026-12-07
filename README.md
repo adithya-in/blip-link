@@ -48,6 +48,34 @@ One Gerber set, two BOMs.
 - **2S LiPo + buck.** 6.0–8.4 V into a TPS562201 synchronous buck, 3.3 V at 2 A.
   USB 5 V is diode-OR'd in so the board runs on the bench with no pack.
 
+## Pin map at a glance
+
+Module **pad numbers** are the castellation numbers (1–40 + EPAD), **not** GPIO numbers.
+On the WROOM the pads run 1→14 down the left edge, 15→27 across the bottom, 28→40 up the
+right edge. Design from the pad number; firmware uses the GPIO number.
+
+| Function | GPIO | Pad | ADC | Connector |
+|---|---|---|---|---|
+| Left stick X / Y | IO4 / IO5 | 4 / 5 | ADC1_CH3 / CH4 | J4-3 / J4-4 |
+| Right stick X / Y | IO6 / IO7 | 6 / 7 | ADC1_CH5 / CH6 | J5-3 / J5-4 |
+| Pot 1 / Pot 2 | IO8 / IO9 | 12 / 17 | ADC1_CH7 / CH8 | J6-2 / J7-2 |
+| Battery sense (2S) | IO10 | 18 | ADC1_CH9 | R12 / R13 |
+| Switch 1 / Switch 2 | IO11 / IO12 | 19 / 20 | — | J8 / J9 |
+| Stick L / R button | IO13 / IO14 | 21 / 22 | — | J4-5 / J5-5 |
+| Analog rail enable | IO21 | 23 | — | Q1 gate |
+| Status / error LED | IO47 / IO48 | 24 / 25 | — | — |
+| USB D− / D+ | IO19 / IO20 | 13 / 14 | — | J1 |
+| UART TX / RX | IO43 / IO44 | 37 / 36 | — | TP3 / TP4 |
+| BOOT / RESET | IO0 / EN | 27 / 3 | — | SW2 / SW1 |
+
+Pads 4–7 (four consecutive left-edge pads) carry the sticks, 19–25 (one run across the
+bottom) carries the switches, rail enable and LEDs, and 13/14 sit next to the USB-C — so
+every bus is a straight fan-out with no crossing.
+
+**Reserved:** IO3, IO45, IO46 are strapping pins; IO26–IO32 are the flash bus; IO33–IO37
+belong to the octal PSRAM. **ADC2 (IO11–IO20) is unusable while Wi-Fi is on**, so every
+analog input lives on ADC1.
+
 ## Specs
 
 | | |
