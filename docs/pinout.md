@@ -89,6 +89,43 @@ Four consecutive pads. All RTC-capable, so any of them can wake the chip later.
 | J2 | XT30, 2S pack main |
 | J3 | JST-XH 3-pin, 2S balance lead (pass-through) |
 
+## Wiring the inputs
+
+### Potentiometer (3 terminals)
+
+```
+   J6 / J7                          pot
+   1  3V3_A  ────────────────────  end A  (outer)
+   2  wiper  ────────────────────  centre terminal
+   3  GND    ────────────────────  end B  (outer)
+```
+
+- Outer terminals = track ends, centre = wiper. With a DMM: constant ~10 kΩ across the
+  outer pair, 0 → 10 kΩ from wiper to each end as you turn.
+- Clockwise direction backwards? Swap pins 1 and 3.
+- **Always feed it from `3V3_A`, never `3V3`** — the gated rail is what keeps the wiper
+  out of the ADC's forbidden 1.4–2.0 V window during boot.
+- A pot used as a 2-terminal variable resistor will leave the ADC pin floating. Use all
+  three wires.
+
+### Toggle switch (SPDT, 3 tabs)
+
+```
+   J8 / J9                          toggle
+   1  signal  ───────────────────  COM (common)
+   2  GND     ───────────────────  NO  (normally open)
+                                   NC  (unused)
+```
+
+- Identify COM with a continuity beeper: it connects to either of the other tabs
+  depending on the lever.
+- Lever toward NO → input at GND → firmware sees `0` (active). Toward NC → 100 kΩ
+  pull-up → `1`.
+- To invert, move the GND wire from NO to NC instead of touching firmware.
+- Leave the third tab open. Do not wire it to 3V3 — the pull-up is already fitted.
+- An **illuminated** toggle often has a lamp pin rather than a second contact. Check the
+  datasheet; the lamp goes to 3V3 through a resistor, never to the input header.
+
 ## Analog rail
 
 `3V3` → FB1 ferrite → **Q1 (AO3401A)** → `3V3_A` → C13 10 µF + C14 100 nF → J4–J7.
