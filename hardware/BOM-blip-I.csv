@@ -1,0 +1,37 @@
+Ref,Value,Footprint,Qty,MPN,Fit,Notes
+U1,ESP32-C3-MINI-1-N4X,Module 13.2x16.6mm,1,ESP32-C3-MINI-1-N4X,I,4MB flash; do not use -A ExpressLink variant
+C1,1uF,0603,1,,All,LDO input
+C2,10uF,0603,1,,All,LDO output bulk
+C3,100nF,0603,1,,All,LDO output HF
+C4,4.7uF,0603,1,,All,VBUS at charger and ESD
+C5,100nF,0603,1,,All,ADC divider filter
+C6,10uF,0603,1,,All,module bulk
+C7,100nF,0603,1,,All,module HF
+C8,1uF,0603,1,,All,EN RC
+R1,5.1k,0603,1,,All,CC1 5.1k sink
+R2,5.1k,0603,1,,All,CC2 5.1k sink
+R3,2k,0603,1,,Opt,charge current approx 500mA
+R4,1k,0603,1,,Opt,charge LED series
+R5,100k,0603,1,,Opt,Q1 gate pull-down
+R6,1M,0603,1,,Opt,battery divider top
+R7,1M,0603,1,,Opt,battery divider bottom
+R8,10k,0603,1,,All,EN pull-up
+R9,100k,0603,1,,All,button pull-up - keeps sleep current low
+R10,470R,0603,1,,All,green LED series
+R11,470R,0603,1,,All,red LED series
+R12,4.7k,0603,1,,DNP,I2C SDA pull-up
+R13,4.7k,0603,1,,DNP,I2C SCL pull-up
+D1,SS14,SMA,1,SS14,All,VBUS OR-ing diode
+D2,USBLC6-2SC6,SOT-23-6,1,USBLC6-2SC6,All,USB ESD array
+D3,LED amber 0603,0603,1,,Opt,charge status
+D4,LED green 0603,0603,1,LTST-C190KGKT,All,status LED
+D5,LED red 0603,0603,1,LTST-C190KRKT,All,error LED
+SW1,Tact 3x4mm,SMD tact switch,1,,All,reset
+SW2,Tact 3x4mm,SMD tact switch,1,,All,boot
+SW3,Tact 3x4mm,SMD tact switch,1,,All,user
+U2,AP2112K-3.3,SOT-23-5,1,AP2112K-3.3TRG1,All,600mA LDO 55uA Iq
+U3,MCP73831,SOT-23-5,1,MCP73831T-2ACI/OT,Opt,1S LiPo charger
+Q1,AO3401A,SOT-23,1,AO3401A,Opt,P-FET power path
+J1,USB-C 16pin,SMD USB-C 16P,1,TYPE-C-31-M-12,All,verify pinout against exact MPN datasheet
+J2,JST-PH 2pin,S2B-PH-SM4-TB,1,S2B-PH-SM4-TB,Opt,battery connector
+TP1-TP8,Test pad 1.0mm,Test pad,8,,All,3V3 GND TX RX IO2 IO8 ADC IO7

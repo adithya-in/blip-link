@@ -1,0 +1,26 @@
+menu "BLIP link"
+
+    config BLIP_CHANNEL
+        int "Wi-Fi channel (both ends must match)"
+        range 1 13
+        default 1
+
+    config BLIP_LONG_RANGE
+        bool "Enable 802.11 Long Range (LR) PHY"
+        default y
+        help
+            Espressif LR mode: about 4 dB better sensitivity and 2-2.5x the range
+            of 802.11b, at 512/256 kbps. Requires ESP32 series on both ends
+            (ESP32-C2 excluded). Both ends must use the same setting.
+
+    config BLIP_ACK_TIMEOUT_MS
+        int "ACK timeout per attempt (ms)"
+        range 20 1000
+        default 90
+
+    config BLIP_TX_RETRIES
+        int "Retries after the first attempt"
+        range 0 10
+        default 3
+
+endmenu

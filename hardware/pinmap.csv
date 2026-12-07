@@ -1,0 +1,16 @@
+signal,gpio,module_pin,direction,board_connection,notes
+Button,IO3,6,in,SW3 to GND + 100k pull-up to 3V3,RTC GPIO; TX deep-sleep wake (low)
+LED status,IO10,16,out,D4 + 470R to GND active high,green
+LED error,IO6,20,out,D5 + 470R to GND active high,red
+Battery sense,IO0,12,adc,R6/R7 1M divider from VBAT + 100nF,ADC1_CH0 atten 11dB
+I2C SDA,IO4,18,od,TP + 4.7k pull-up DNP,spare
+I2C SCL,IO5,19,od,TP + 4.7k pull-up DNP,spare
+Spare,IO7,21,io,TP8,spare
+UART TX,IO21,31,out,TP3,console mirror 115200
+UART RX,IO20,30,in,TP4,115200
+USB DM,IO18,26,bidir,USB-C D- via USBLC6,native USB-Serial-JTAG
+USB DP,IO19,27,bidir,USB-C D+ via USBLC6,native USB-Serial-JTAG
+BOOT,IO9,23,in,SW2 to GND,strapping low at reset = download
+Reset,EN,8,in,SW1 to GND + 10k pull-up + 1uF,RC 10ms
+Strap 2,IO2,5,io,TP5 only,must be HIGH at boot - no loads
+Strap 8,IO8,22,io,TP6 only,must be HIGH at boot - no loads

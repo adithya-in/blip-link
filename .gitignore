@@ -1,0 +1,29 @@
+# ESP-IDF
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+*.bin
+*.elf
+*.map
+*.hex
+
+# KiCad
+*.kicad_prl
+_autosave-*
+*-backups/
+fp-info-cache
+*.bak
+*.kicad_pcb-bak
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,79 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  firmware:
+    name: firmware (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.2.2
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [tx, rx]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          . "$IDF_PATH/export.sh"
+          cd "firmware/apps/${{ matrix.app }}"
+          idf.py set-target esp32c3
+          idf.py build
+
+      - name: Report size
+        run: |
+          . "$IDF_PATH/export.sh"
+          cd "firmware/apps/${{ matrix.app }}"
+          idf.py size
+
+  design:
+    name: design data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check BOMs, pin map and README links
+        run: python3 tools/check_bom.py
+
+      - name: Check tool scripts
+        run: python3 -m py_compile tools/*.py
+
+      - name: Check markdown files are non-empty
+        run: |
+          set -e
+          for f in README.md docs/*.md hardware/*.md firmware/README.md enclosure/README.md; do
+            test -s "$f" || { echo "empty: $f"; exit 1; }
+          done
+          echo "docs ok"
+
+  # Uncomment once hardware/kicad/blip-board exists.
+  #
+  # hardware:
+  #   name: kicad DRC + gerbers
+  #   runs-on: ubuntu-latest
+  #   container: kicad/kicad:8.0
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - run: |
+  #         kicad-cli pcb drc --severity-error --exit-code-violations \
+  #           hardware/kicad/blip-board/blip-board.kicad_pcb
+  #     - run: |
+  #         mkdir -p out
+  #         kicad-cli pcb export gerbers -o out/ \
+  #           hardware/kicad/blip-board/blip-board.kicad_pcb
+  #     - uses: actions/upload-artifact@v4
+  #       with:
+  #         name: gerbers
+  #         path: out/
