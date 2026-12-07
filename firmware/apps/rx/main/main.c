@@ -1,12 +1,11 @@
 /*
- * BLIP RX — listen forever, blink on an event, log RSSI for range testing.
+ * BLIP PAD receiver — prints stick/pot/switch state and keeps a link LED lit
+ * while packets arrive.
  *
- * Pin map: docs/pinout.md
- *  IO3  button to GND (100k pull-up), hold at boot to re-pair
- *  IO10 green LED (event), IO6 red LED (no peer)
- *
- * Log format consumed by tools/range_plot.py:
- *   I (8123) blip-rx: EVENT seq=17 rssi=-58 len=5 payload="press"
+ *  IO11  switch 1 (hold at boot to re-pair)
+ *  IO47  status LED: on while the link is alive
+ *  IO48  error LED
+ *  IO10  battery sense (printed for the local pack)
  */
 
 #include <stdbool.h>
@@ -21,11 +20,13 @@
 #include "sdkconfig.h"
 
 #include "blip.h"
+#include "blip_pad.h"
 
-#define PIN_BTN        3
-#define PIN_LED_OK     10
-#define PIN_LED_ERR    6
+#define PIN_SW1        11
+#define PIN_LED_OK     47
+#define PIN_LED_ERR    48
 #define PAIR_WINDOW_MS 30000
+#define LINK_TIMEOUT_US (300LL * 1000)
 #define HEARTBEAT_US   (10LL * 1000 * 1000)
 
 #if CONFIG_BLIP_LONG_RANGE
@@ -36,7 +37,7 @@
 
 static const char *TAG = "blip-rx";
 
-static volatile bool s_blink;
+static volatile int64_t s_last_rx_us;
 
 static void gpio_setup(void)
 {
@@ -50,7 +51,7 @@ static void gpio_setup(void)
     ESP_ERROR_CHECK(gpio_config(&outputs));
 
     gpio_config_t input = {
-        .pin_bit_mask = 1ULL << PIN_BTN,
+        .pin_bit_mask = 1ULL << PIN_SW1,
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
@@ -64,12 +65,12 @@ static void gpio_setup(void)
 
 static bool button_held_long(void)
 {
-    if (gpio_get_level(PIN_BTN) != 0) {
+    if (gpio_get_level(PIN_SW1) != 0) {
         return false;
     }
     const int64_t start = esp_timer_get_time();
     while (esp_timer_get_time() - start < 2500LL * 1000) {
-        if (gpio_get_level(PIN_BTN) != 0) {
+        if (gpio_get_level(PIN_SW1) != 0) {
             return false;
         }
         vTaskDelay(pdMS_TO_TICKS(25));
@@ -81,18 +82,26 @@ static void on_rx(const blip_rx_t *rx, void *ctx)
 {
     (void)ctx;
 
-    if (rx->type == BLIP_MSG_EVENT) {
-        char text[BLIP_MAX_PAYLOAD + 1];
-        const uint8_t n = (rx->len <= BLIP_MAX_PAYLOAD) ? rx->len : BLIP_MAX_PAYLOAD;
-        memcpy(text, rx->payload, n);
-        text[n] = '\0';
-        ESP_LOGI(TAG, "EVENT seq=%u rssi=%d len=%u payload=\"%s\"",
-                 (unsigned)rx->seq, (int)rx->rssi, (unsigned)rx->len, text);
-        s_blink = true;
-    } else {
-        ESP_LOGI(TAG, "type=%u seq=%u rssi=%d len=%u",
-                 (unsigned)rx->type, (unsigned)rx->seq, (int)rx->rssi, (unsigned)rx->len);
+    if (rx->type == BLIP_MSG_EVENT && rx->len == sizeof(blip_pad_state_t)) {
+        blip_pad_state_t st;
+        memcpy(&st, rx->payload, sizeof(st));
+        if (st.ver == BLIP_PAD_VERSION) {
+            ESP_LOGI(TAG,
+                     "PAD seq=%u rssi=%d lx=%d ly=%d rx=%d ry=%d p1=%d p2=%d "
+                     "btn=0x%02x batt=%u.%02uV",
+                     (unsigned)rx->seq, (int)rx->rssi,
+                     st.axis[0], st.axis[1], st.axis[2],
+                     st.axis[3], st.axis[4], st.axis[5],
+                     st.buttons,
+                     (unsigned)(st.vbat_mv / 1000),
+                     (unsigned)((st.vbat_mv % 1000) / 10));
+            s_last_rx_us = esp_timer_get_time();
+            return;
+        }
     }
+
+    ESP_LOGI(TAG, "type=%u seq=%u rssi=%d len=%u",
+             (unsigned)rx->type, (unsigned)rx->seq, (int)rx->rssi, (unsigned)rx->len);
 }
 
 void app_main(void)
@@ -113,14 +122,13 @@ void app_main(void)
     }
 
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "pairing for %d s - hold the button on the TX board too",
+        ESP_LOGW(TAG, "pairing for %d s - hold switch 1 on the pad too",
                  PAIR_WINDOW_MS / 1000);
         gpio_set_level(PIN_LED_ERR, 1);
         err = blip_pair(PAIR_WINDOW_MS, peer);
         gpio_set_level(PIN_LED_ERR, 0);
         if (err != ESP_OK) {
-            ESP_LOGE(TAG, "no peer - waiting for events anyway");
-            gpio_set_level(PIN_LED_ERR, 1);
+            ESP_LOGE(TAG, "no peer - listening anyway");
         }
     }
 
@@ -128,20 +136,15 @@ void app_main(void)
 
     int64_t last_beat = esp_timer_get_time();
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(10));
+        vTaskDelay(pdMS_TO_TICKS(20));
 
-        if (s_blink) {
-            s_blink = false;
-            gpio_set_level(PIN_LED_OK, 1);
-            vTaskDelay(pdMS_TO_TICKS(80));
-            gpio_set_level(PIN_LED_OK, 0);
-        }
+        gpio_set_level(PIN_LED_OK,
+                       (esp_timer_get_time() - s_last_rx_us) < LINK_TIMEOUT_US);
 
         if (esp_timer_get_time() - last_beat > HEARTBEAT_US) {
             last_beat = esp_timer_get_time();
-            ESP_LOGI(TAG, "alive tx=%u rx=%u rssi=%d",
-                     (unsigned)blip_tx_count(), (unsigned)blip_rx_count(),
-                     (int)blip_last_rssi());
+            ESP_LOGI(TAG, "alive rx=%u rssi=%d",
+                     (unsigned)blip_rx_count(), (int)blip_last_rssi());
         }
     }
 }

@@ -5,149 +5,121 @@
 <p align="center">
   <a href="https://github.com/adithya-in/blip-link/actions/workflows/ci.yml"><img src="https://github.com/adithya-in/blip-link/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/firmware-ESP--IDF%205.2-blue" alt="ESP-IDF 5.2">
-  <img src="https://img.shields.io/badge/MCU-ESP32--C3-red" alt="ESP32-C3">
+  <img src="https://img.shields.io/badge/MCU-ESP32--S3-red" alt="ESP32-S3">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
 </p>
 
-**BLIP** is a pair of matchbox-sized ESP32-C3 boards that talk to each other over
-ESP-NOW — no router, no network, no phone app. Press the button on **BLIP TX** and
-the LED on **BLIP RX** lights up a few milliseconds later, up to a kilometre away.
+**BLIP PAD** is a wireless controller board: two sticks, two pots, two switches, and an
+ESP32-S3 talking to a receiver over ESP-NOW — no router, no pairing app, no host.
+Stick state streams at 50 Hz; a keyframe is acknowledged once a second so the pad knows
+the link is alive.
 
-Two antenna variants, one PCB. Two firmware roles, one board. Four products.
+Two antenna variants, one PCB. Same firmware both ends.
 
 | Variant | Module | Antenna | Typical open-field range | Use it when |
 |---|---|---|---|---|
-| **BLIP·I** | `ESP32-C3-MINI-1` | on-board PCB antenna | 120–250 m | cheapest, smallest, plastic enclosure |
-| **BLIP·E** | `ESP32-C3-MINI-1U` | U.FL → SMA whip (2 dBi) | 300 m – 1 km | metal enclosure, long range, directional antenna |
+| **BLIP·I** | `ESP32-S3-WROOM-1-N4R8` | on-board PCB antenna | 150–300 m | cheapest, plastic enclosure |
+| **BLIP·E** | `ESP32-S3-WROOM-1U-N4R8` | U.FL → SMA whip (2 dBi) | 400 m – 1 km | metal enclosure, long range |
 
-Both variants use the **same board layout**: lay out the longer `-1` land pattern and
-the `-1U` drops straight onto it (same 53 pads, 4.1 mm shorter body, connector on the
-module). One Gerber set, two BOMs.
+Same 40 pads + EPAD, so the `-1U` drops onto the `-1` land pattern (only 6.3 mm shorter).
+One Gerber set, two BOMs.
 
 ---
 
-## How it works
+## What it does
 
 ```
-  ┌──────────────┐        ESP-NOW (2.4 GHz, no association)        ┌──────────────┐
-  │  BLIP TX     │  ── 16-byte header + payload, ACK'd, retried ──▶ │  BLIP RX     │
-  │  button →    │                                                  │  → LED       │
-  │  deep sleep  │ ◀────────────── ACK (same seq) ───────────────── │  → UART log  │
-  └──────────────┘                                                  └──────────────┘
+  ┌──────────────────────────────┐                    ┌──────────────────┐
+  │  BLIP PAD (TX)               │   ESP-NOW 2.4 GHz  │  BLIP RX         │
+  │  IO4-IO7  4 stick axes       │  ────────────────▶ │  decode, log     │
+  │  IO8-IO9  2 pots             │  10-byte state     │  link LED        │
+  │  IO11-14  2 switches + 2 SW  │  50 Hz + 1 Hz ACK  │                  │
+  └──────────────────────────────┘                    └──────────────────┘
 ```
 
-- **Connectionless.** ESP-NOW sends vendor action frames; no DHCP, no handshake.
-- **Paired by button.** Hold the button on both boards at boot; they exchange MACs
-  and store them in NVS. Nothing else to configure.
-- **Acknowledged.** Every event is ACK'd and retried; the TX LED tells you whether
-  the packet actually landed.
-- **Sips power.** TX sleeps at ~5 µA between presses and wakes on the button.
-- **Long range mode.** 802.11 LR PHY (512/256 kbps) is a `Kconfig` switch, on by default.
+- **6 analog inputs on ADC1.** IO4–IO7 (sticks), IO8–IO9 (pots), IO10 (2S battery).
+  ADC2 is skipped because it does not work while Wi-Fi is on.
+- **Pins chosen by position**, not just function: pads 4–7 are four consecutive pads on
+  the module's left edge, pads 19–25 one continuous run on the bottom edge. Cleaner
+  escapes, shorter analog runs, fewer vias.
+- **Gated pot rail.** A P-FET keeps `3V3_A` off at boot — the S3 requires ADC pins to be
+  ≤1.4 V or ≥2.0 V for the first 5 ms, and a centred stick is 1.65 V. It also removes
+  2 mA of idle draw.
+- **2S LiPo + buck.** 6.0–8.4 V into a TPS562201 synchronous buck, 3.3 V at 2 A.
+  USB 5 V is diode-OR'd in so the board runs on the bench with no pack.
 
-## Hardware at a glance
+## Specs
 
 | | |
 |---|---|
-| MCU | ESP32-C3 (RISC-V, 160 MHz, 400 KB SRAM, 4 MB flash, Wi-Fi 4 + BLE 5) |
-| Radio | ESP-NOW v2.0, up to 1470 B payloads, 20 peers; 802.11 LR for range |
-| Power | USB-C 5 V → AP2112 3.3 V LDO; optional 1S LiPo + MCP73831 charger |
-| Sleep | ~95 µA total (MCU 5 µA + LDO + button pull-up); wake on GPIO3 |
-| UI | 1 button, green status LED, red error LED |
-| Debug | Native USB-Serial-JTAG console, UART0 test pads, battery ADC on IO0 |
-| Board | 22 × 40 mm, 2-layer, 1.6 mm FR4, 4 × M2 holes |
-| BOM | ≈ $4–5 per board at qty 10 (excluding antenna/cable on the `-E` variant) |
+| MCU | ESP32-S3, dual LX7 @240 MHz, 4 MB flash, 8 MB octal PSRAM |
+| Radio | ESP-NOW v2, 802.11 LR PHY, ~500 B/s stream |
+| Inputs | 2 × analog stick (4 axes), 2 × pot, 2 × switch, 2 × stick buttons |
+| ADC | 12-bit, 0–2.9 V range, 4× averaging per sample |
+| Power | 2S LiPo 6.0–8.4 V → 3.3 V 2 A buck; external balance charger |
+| Current | ≈ 150 mA average streaming, ≈ 2 mA extra when the pot rail is on |
+| Board | 38 × 55 mm, 2-layer, 1.6 mm, 4 × M2 |
+| BOM | ≈ ₹950–1,100 per board at qty 5–10, sticks excluded |
 
-Full pin map: [`docs/pinout.md`](docs/pinout.md) · Net-by-net connections:
+Pin map: [`docs/pinout.md`](docs/pinout.md) · connections:
 [`hardware/netlist.md`](hardware/netlist.md) · BOM: [`hardware/`](hardware/)
 
 ## Quick start
 
-### 1. Build the firmware
-
-Requires [ESP-IDF 5.2+](https://docs.espressif.com/projects/esp-idf/en/v5.2/esp32c3/get-started/).
-
 ```bash
 git clone https://github.com/adithya-in/blip-link
-cd blip-link/firmware/apps/tx && idf.py set-target esp32c3 && idf.py build flash monitor
+cd blip-link/firmware/apps/tx
+idf.py set-target esp32s3 && idf.py build flash monitor
 ```
 
-Repeat in `firmware/apps/rx` for the receiver. Both apps target the same board.
+Flash `apps/rx` onto the receiver board. Then:
 
-### 2. Pair
-
-1. Power both boards (USB-C or battery).
-2. Hold the button on **both** boards while powering them on (≈2.5 s).
-3. Green LED flashes on both → paired. The MAC is stored in NVS, so this is a
-   one-time step per pair.
-
-If no peer is stored at boot, each board opens a 20–30 s pairing window automatically —
-power them up together and they will find each other.
-
-### 3. Use
-
-Press the TX button. RX blinks and prints:
+1. Power both, hold **switch 1** on both for ~2.5 s at boot → they exchange MACs.
+2. Green LED: 3 blinks at boot = paired; a 30 ms pulse each second = keyframe ACK'd.
+3. Move a stick on the pad, watch the RX print:
 
 ```
-I (8123) blip-rx: EVENT seq=17 rssi=-58 len=5 payload="press"
+I (4310) blip-rx: PAD seq=212 rssi=-61 lx=12 ly=-3 rx=0 ry=0 p1=-127 p2=127 btn=0x01 batt=7.94V
 ```
 
-Hold the button for 2.5 s at boot to re-pair.
-
-## Range testing
-
-`apps/rx` logs every packet in a machine-readable form:
-
-```
-I (9012) blip-rx: EVENT seq=42 rssi=-71 len=5 payload="press"
-```
-
-Feed a captured log to the plotter to get a CSV and a summary:
-
-```bash
-python3 tools/range_plot.py monitor.log --csv range.csv
-```
-
-Procedure and expected numbers: [`docs/range-test.md`](docs/range-test.md).
+Range procedure: [`docs/range-test.md`](docs/range-test.md).
 
 ## Repository layout
 
 ```
-docs/          architecture, pinout, protocol, antenna guide, bring-up, range test
+docs/          architecture, pinout, protocol, antenna guide, bring-up, range test, BOM
 firmware/
-  components/blip/   shared ESP-NOW link layer (framing, ACK, pairing, NVS)
-  apps/tx/           button → send → deep sleep
-  apps/rx/           receive → LED → UART log
+  components/blip/   link layer + blip_pad.h payload
+  apps/tx/           50 Hz sampler and streamer
+  apps/rx/           decoder, logger, link LED
 hardware/      netlist, BOM per variant, layout rules, pin map
-enclosure/     3D-print notes and dimensions
-tools/         range log plotter, BOM/doc consistency checks
+enclosure/     case dimensions and cut-outs
+tools/         range log plotter, BOM/pinmap consistency check
 ```
 
 ## Status
 
 | Piece | State |
 |---|---|
-| Firmware (tx + rx) | ✅ v1, builds in CI for `esp32c3` |
-| Protocol + docs | ✅ v1 |
-| Netlist, BOM, layout rules | ✅ v1 (authoritative: `hardware/netlist.md`) |
-| KiCad schematic + layout | 🚧 next milestone — see [`hardware/README.md`](hardware/README.md) |
-| Enclosure | 🚧 dimensions defined, STEP/STL to follow |
-| Measured range data | 🚧 needs hardware |
-
-Everything above is designed to be built and measured, not just read: the firmware
-is complete, and the hardware is specified down to reference designators so the
-layout can be drawn without re-deriving anything.
+| Firmware (tx + rx) | ✅ builds in CI for `esp32s3` |
+| Link protocol + pad payload | ✅ v1 |
+| Pin map, netlist, BOMs, layout rules | ✅ v1 |
+| KiCad schematic + layout | 🚧 next — see [`hardware/README.md`](hardware/README.md) |
+| Enclosure | 🚧 dimensions defined |
+| Measured range / stick linearity | 🚧 needs hardware |
 
 ## Notes and limits
 
-- **Regulatory.** The `-E` variant's antenna must be a 2.4 GHz, 50 Ω, ≤ 2.33 dBi type
-  (Espressif's module certification covers that class). Anything else needs your own
-  EMC/radio testing. The `-I` variant uses the module's certified PCB antenna.
-- **Security.** v1 is not encrypted. ESP-NOW supports CCMP with a PMK/LMK; that is the
-  next hardening step. Do not use this for locks, gates, or anything where a spoofed
-  packet matters.
-- **Range numbers** are estimates from the datasheets, not measurements. This repo's
-  rev-A exists to produce the measurements.
+- **No on-board charger.** A 2S pack needs 8.4 V CV and balancing; the balance lead goes
+  to J3 and to an external charger. USB-C is data + bench power only.
+- **No encryption yet.** ESP-NOW CCMP with PMK/LMK is the next hardening step. Don't use
+  this for anything where a spoofed packet matters.
+- **ADC2 is dead with Wi-Fi on** — plan every analog input on ADC1 (IO1–IO10).
+- **GPIO33–37 belong to the octal PSRAM**, GPIO26–32 to flash. Never route them.
+- Range numbers are datasheet estimates, not measurements. This revision exists to
+  produce the measurements.
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+MIT — see [`LICENSE`](LICENSE). The previous C3 button-remote design is preserved at tag
+`c3-rev-a`.

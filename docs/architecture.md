@@ -1,102 +1,79 @@
 # Architecture
 
-BLIP is two roles on one piece of hardware. The only thing that differs between a TX
-and an RX is which firmware image is flashed.
+One board, two roles. The TX samples sticks and streams; the RX decodes and logs.
 
 ```
-                    ┌──────────────────────────────────────────┐
-                    │              BLIP TX                     │
-                    │                                          │
-  button (IO3) ────▶│ boot → init radio → load peer (NVS)      │
-                    │      → [pair if needed]                  │
-                    │      → send EVENT (ACK, 4 attempts)      │
-                    │      → LED green/red                     │
-                    │      → deep sleep, wake on IO3 low       │
-                    └──────────────────┬───────────────────────┘
-                                       │ ESP-NOW unicast
-                                       │ 16 B header + ≤200 B payload
-                                       ▼
-                    ┌──────────────────────────────────────────┐
-                    │              BLIP RX                     │
-                    │                                          │
-                    │ init radio → load peer → pair if needed  │
-                    │ on frame: verify CRC → dedupe → ACK      │
-                    │           → callback: LED + UART log     │
-                    │ heartbeat every 10 s: counters + RSSI    │
-                    └──────────────────────────────────────────┘
+   ┌────────────────────────────────────────────────────────────┐
+   │ BLIP PAD (TX)                                              │
+   │                                                            │
+   │  boot → GPIO, rail OFF → blip_init → ADC init              │
+   │       → rail ON (IO21 low) → 10 ms settle                  │
+   │       → peer from NVS, else 20 s pairing window            │
+   │       → loop @ 50 Hz:                                      │
+   │            sample 4 axes (×4 avg) + 2 pots                 │
+   │            read 4 buttons, battery every 10th frame        │
+   │            changed?  → send (no ACK)                       │
+   │            idle?     → send at 2 Hz                        │
+   │            frame%50  → send with ACK + LED                 │
+   └───────────────────────────┬────────────────────────────────┘
+                               │ ESP-NOW, 10-byte payload
+                               ▼
+   ┌────────────────────────────────────────────────────────────┐
+   │ BLIP RX                                                    │
+   │  decode → log → green LED while packets arrive (<300 ms)   │
+   │  heartbeat every 10 s: packet count + RSSI                 │
+   └────────────────────────────────────────────────────────────┘
 ```
 
-## Firmware layers
+## Payload
 
-```
-apps/tx, apps/rx          role logic: pins, LEDs, sleep, logging
-      │
-components/blip           link layer
-      │                   ├─ framing + CRC-16
-      │                   ├─ ACK, retry with backoff, dedupe
-      │                   ├─ pairing (broadcast request → unicast ack)
-      │                   ├─ peer MAC in NVS
-      │                   └─ RSSI, counters
-      │
-ESP-IDF                   esp_now, esp_wifi (802.11 LR PHY), nvs, esp_timer
-```
+`blip_pad_state_t` (10 bytes, `components/blip/include/blip_pad.h`):
 
-### TX state machine
-
-| State | Entry | Exit |
+| Field | Bytes | Notes |
 |---|---|---|
-| `BOOT` | power-on or GPIO wake | configure pins, `blip_init()` |
-| `PAIR` | no peer in NVS **or** button held ≥ 2.5 s | peer stored, or 20 s timeout → `ERROR` |
-| `SEND` | peer available | ACK received → `OK`; retries exhausted → `ERROR` |
-| `OK` | ACK | green LED ×3 → `SLEEP` |
-| `ERROR` | timeout / no peer | red LED ×5–8 → `SLEEP` (stays awake to allow re-pair) |
-| `SLEEP` | done | `esp_deep_sleep_start()`, wake on IO3 low |
+| ver | 1 | 1 |
+| axis[6] | 6 | −127…127, order LX, LY, RX, RY, P1, P2 |
+| buttons | 1 | bit0 SW1, bit1 SW2, bit2 stick L, bit3 stick R |
+| vbat_mv | 2 | pack millivolts |
 
-Deep sleep is deliberately the default: a button press is an event, and the board
-should be invisible between events. Set `TX_DEEP_SLEEP 0` in `apps/tx/main/main.c`
-for bench testing (the board then idles instead of sleeping).
+The link layer wraps this in the 16-byte BLIP header (see `protocol.md`), so a stream
+frame is 26 bytes on air. At 50 Hz that is 1.3 kB/s — nothing, even in LR mode
+(512 kbps).
 
-### RX state machine
+## Why ACK only on keyframes
 
-`BOOT → PAIR (if unpaired) → LISTEN` forever. The RX never sleeps: it must hear the
-packet. Its power budget is dominated by the 802.11 receive window, not the CPU.
+A 90 ms ACK wait at 50 Hz would cap the stream at ~11 Hz. So stream frames are
+fire-and-forget (ESP-NOW is reliable enough at this rate and the next frame supersedes
+the lost one), and one frame per second is ACK'd. That keyframe is the link-health
+signal: green pulse good, red pulse means the pad is out of range.
 
-## Timing budget (typical, LR off)
+## Power
 
-| Step | Time |
+| Block | Current | Notes |
+|---|---|---|
+| S3 idle, radio on | ~40 mA | |
+| S3 streaming @50 Hz | ~100–150 mA avg | TX bursts are short |
+| Six 10 kΩ pots | 2 mA | **only** when the rail is on |
+| Buck quiescent | ~0.2 mA | |
+| **Total, streaming** | **≈ 150 mA @ 3.3 V** | ≈ 65 mA from a 7.4 V pack |
+
+A 1000 mAh 2S pack gives roughly **12–14 hours** of streaming. The rail-off trick
+matters more than it looks: without it, 2 mA of pot current would be 30 % of the
+idle budget.
+
+## Buck
+
+`TPS562201`: 4.5–17 V in, 3.32 V out (100 k / 30.1 k), 2 A. At 8.4 V → 3.3 V and
+150 mA it is ~88 % efficient, i.e. ~0.07 W of heat instead of an LDO's ~0.75 W.
+
+Duty cycle at the worst case (6.0 V pack, full load): 55 %. Fine at 580 kHz with a
+4.7 µH inductor.
+
+## Deliberately not implemented
+
+| Feature | Why not |
 |---|---|
-| Deep-sleep wake + GPIO config | ~1 ms |
-| `esp_wifi_init` + `esp_now_init` | 60–120 ms |
-| NVS read of peer MAC | ~2 ms |
-| Frame TX → RX callback | 2–5 ms |
-| ACK → TX event group | 2–5 ms |
-| LED feedback | 120 ms |
-| **Press → RX LED** | **≈ 70–140 ms** (dominated by radio init) |
-
-If you need faster reaction, replace deep sleep with light sleep + modem sleep, at the
-cost of ~0.5 mA idle.
-
-## Power budget
-
-| Block | Idle (TX asleep) | Active |
-|---|---|---|
-| ESP32-C3 deep sleep | 5 µA | — |
-| AP2112 LDO quiescent | 55 µA | 55 µA |
-| Button pull-up (100 kΩ) | 33 µA | 0 µA (pressed) |
-| LEDs | 0 | 1–2 mA each |
-| Wi-Fi TX burst (peak) | — | ~330 mA @ 3.3 V |
-| **Total** | **≈ 95 µA** | **≈ 100 mA avg over ~150 ms** |
-
-A 500 mAh LiPo therefore lasts roughly **7 months** between presses, or ~1 000 presses
-if each press costs ~150 ms at 100 mA.
-
-## Why ESP-NOW and not Wi-Fi/BLE
-
-- No association, no DHCP, no AP — two boards and a button.
-- ~2 ms latency, 250 B (v1) / 1470 B (v2) frames, ACK-able at the link layer.
-- LR PHY gives ~4 dB more sensitivity, i.e. 2–2.5× the range of 802.11b, at
-  512/256 kbps — plenty for events.
-- Deep sleep is cheap and the wake path is short.
-
-BLE would need connection intervals (≥7.5 ms) and a central/peripheral role split;
-Wi-Fi would need infrastructure. ESP-NOW is the smallest thing that works.
+| Deep sleep | A stick move can't wake the chip; a session device should just run |
+| On-board 2S charger | Balance charging + 8.4 V CV is a separate, safety-critical design |
+| ADS1115 | The S3's 12-bit ADC with deadzone is plenty for sticks |
+| Encryption | Next hardening step; see `protocol.md` § Security |

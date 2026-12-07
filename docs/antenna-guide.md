@@ -1,91 +1,70 @@
 # Antenna guide
 
-The radio is the part of this project that a DRC cannot check. Read this before
-moving the module 1 mm.
+The radio is the part of this project a DRC cannot check.
 
-## The two variants
+## The two modules
 
 | | BLIP·I | BLIP·E |
 |---|---|---|
-| Module | `ESP32-C3-MINI-1` | `ESP32-C3-MINI-1U` |
-| Body | 13.2 × 16.6 × 2.4 mm | 13.2 × 12.5 × 2.4 mm |
-| Antenna | PCB trace antenna on the module | U.FL (W.FL/MHF III/AMC compatible) on the module |
-| Base-board keep-out | **required** | not required |
-| Best for | plastic case, cost, size | metal case, range, external/remote antenna |
+| Module | `ESP32-S3-WROOM-1-N4R8` | `ESP32-S3-WROOM-1U-N4R8` |
+| Body | 18 × 25.5 × 3.2 mm | 18 × 19.2 × 3.2 mm |
+| Antenna | PCB trace on the module | U.FL on the module |
+| Board keep-out | **required** | not required |
+| GPIO brought out | 36 (1U has 36, `-1` 39 minus antenna area) | 36 |
 
-Both modules have the **same 53-pad footprint**; the `-1U` is 4.1 mm shorter because it
-has no printed antenna. Lay the board out for the `-1` (longer land pattern) and the
-`-1U` mounts on the same pads with 4.1 mm of unused board past the module. One PCB,
-two BOMs, no re-spin.
+Both use the same 40 pads + EPAD, same pitch. Lay out for the `-1` (longer) and the
+`-1U` mounts on the same pads, leaving 6.3 mm free at the antenna end.
 
-## Layout rules for the `-I` variant (mandatory)
+**Do not** use the DevKit footprint for the PCB — different part.
 
-Espressif's `ESP32-C3` hardware design guidelines, distilled:
+## Layout rules for `-I` (mandatory)
 
-1. **No copper on any layer** under or beside the module's antenna area — no ground
-   pour, no traces, no vias, no power plane. Use a KiCad rule area (keepout) that
-   forbids copper *and* footprints, on F.Cu, B.Cu and both inner layers.
-2. **15 mm of clear space** in all directions from the antenna, in 3D. That includes
-   the enclosure, screws, the battery, standoffs and your hand.
-3. **Module at the board edge**, antenna end flush with or overhanging the edge by up
-   to ~2 mm. The antenna radiates outward, not through FR4.
-4. **Do not put the LiPo under the antenna.** The cell is a sheet of foil; it will
-   detune the antenna and eat 10 dB.
-5. **Ground plane under the module body** (the RF shield part), stitched to the
-   bottom layer. Ground is good; ground *under the antenna* is the problem.
-6. Enclosure: ABS/PLA/PETG only near the antenna. No metal case, no metallised
-   coating, no carbon-filled filament.
-7. Keep the antenna away from the USB-C shell by ≥ 10 mm if you can; the shield is
-   metal and it is right where your thumb goes.
+1. **No copper on any layer** under or beside the module's antenna area: no pour, no
+   traces, no vias, no planes. Implement it as a KiCad rule area that forbids copper
+   *and* footprints on every layer.
+2. **15 mm of clear 3D space** from the antenna, including enclosure, screws, battery.
+3. Module at the **top edge**, antenna end flush or overhanging ≤2 mm.
+4. **No battery under the antenna** — a LiPo pouch is a metal sheet and will detune it.
+5. Solid ground under the module body, stitched; ground under the *antenna* is the
+   problem, not ground under the shield.
+6. Plastic enclosure only near the antenna (ABS/PLA/PETG). No metal, no metallised
+   paint, no carbon filament.
 
-## Layout rules for the `-E` variant
+## Rules for `-E`
 
-- The U.FL connector is on the module; the base board needs nothing except clearance
-  for the cable.
-- Route the pigtail away from the antenna, the battery and the USB shield. A 10 cm
-  pigtail costs ~1 dB; a 20 cm one costs ~2 dB.
-- SMA bulkhead: ground the shell to the board ground (short, wide connection) and to
-  the chassis if there is one. The centre pin carries RF — keep the pigtail's U.FL end
-  strain-relieved.
-- Antenna must be 2.4 GHz, 50 Ω. For the module's existing certification, gain must be
-  **≤ 2.33 dBi** (the type Espressif tested). A 2 dBi dipole is the sensible default;
-  a 5 dBi whip is *not* covered and needs your own EMC/radio testing.
-- Point the dipole vertically if the other board's antenna is vertical. Cross-polarised
-  antennas lose ~20 dB — this is the single biggest cause of "the range is terrible".
+- U.FL is on the module; the board needs only clearance for the cable.
+- 10 cm pigtail ≈ 1 dB loss; 20 cm ≈ 2 dB. Keep it short and away from the battery.
+- SMA bulkhead: bond the shell to board GND with a short wide connection.
+- Antenna: 2.4 GHz, 50 Ω, **≤ 2.33 dBi** to stay inside the module's certification.
+  A 5 dBi whip needs your own EMC testing.
+- Vertical antennas at both ends. Cross-polarisation costs ~20 dB and is the #1 cause
+  of "the range is terrible".
 
-## Which module/chip variant to order
+## Which part numbers
 
-| Part number | Flash | Temp | Note |
+| Part | Flash | PSRAM | Note |
 |---|---|---|---|
-| `ESP32-C3-MINI-1-N4X` | 4 MB | −40…85 °C | recommended, PCB antenna |
-| `ESP32-C3-MINI-1-H4X` | 4 MB | −40…105 °C | hot environments |
-| `ESP32-C3-MINI-1U-N4X` | 4 MB | −40…85 °C | recommended, U.FL |
-| `ESP32-C3-MINI-1U-H4X` | 4 MB | −40…105 °C | hot environments |
+| `ESP32-S3-WROOM-1-N4R8` | 4 MB | 8 MB octal | recommended for `-I` |
+| `ESP32-S3-WROOM-1U-N4R8` | 4 MB | 8 MB octal | recommended for `-E` |
+| `...-N8R8` / `...-N16R8` | 8/16 MB | 8 MB octal | more flash than you need |
 
-Avoid the `-A` suffix (AWS ExpressLink firmware): flash encryption and secure boot are
-enabled, joint download boot is disabled, and you cannot flash BLIP over USB.
+The octal PSRAM variants consume **GPIO33–37**. The pin map already avoids them, but
+do not "free up" those pins later.
 
 ## Range reality check
 
-| Configuration | Open field, antenna at 1 m, LOS | Indoors (2 walls) |
+| Configuration | Open field, 1 m high, LOS | Indoors |
 |---|---|---|
-| `-I`, LR off | 80–150 m | 15–25 m |
-| `-I`, LR on | 200–350 m | 30–50 m |
-| `-E`, 2 dBi dipole, LR off | 200–400 m | 40–70 m |
-| `-E`, 2 dBi dipole, LR on | 600 m – 1 km | 80–150 m |
+| `-I`, LR off | 100–200 m | 20–30 m |
+| `-I`, LR on | 250–400 m | 40–60 m |
+| `-E`, 2 dBi, LR on | 600 m – 1 km | 80–150 m |
 
-These are estimates, not measurements. Espressif's "up to 1 km" is a best case with
-LR, ideal height and no interference. Your log is the truth — see
-[`range-test.md`](range-test.md).
+Estimates, not measurements. Your log is the truth.
 
 ## Bring-up checks for the radio
 
-1. Measure the 3.3 V rail at the module (not at the LDO) during a TX burst: it must not
-   dip below 3.0 V. A 10 µF + 100 nF at the module pins is not optional.
-2. Check the spectrum with a phone Wi-Fi analyser: pick a channel with the least
-   traffic in your area, and set the same `CONFIG_BLIP_CHANNEL` on both boards.
-3. Two boards 1 m apart should ACK 100 %. If not, it is the board, not the range.
-4. RSSI at 1 m should be roughly −35 to −50 dBm. −70 at 1 m means the antenna is
-   detuned, the module is in a keep-out violation, or you are on the wrong channel.
-5. Rotate each board 90° and watch RSSI: a healthy link varies by ~5–10 dB, a broken
-   one by 20 dB+.
+1. 3.3 V at the module during a TX burst must stay above 3.0 V (scope it).
+2. RSSI at 1 m should be −35…−50 dBm. −70 means detuning, a keep-out violation, or the
+   wrong channel.
+3. Rotate a board 90°: a healthy link varies 5–10 dB, a broken one 20 dB+.
+4. Two boards at 1 m must ACK 100 %; if not, it is the board, not the range.

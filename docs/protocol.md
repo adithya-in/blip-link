@@ -36,7 +36,8 @@ and documents intent. It is not a security feature.)
 | 5 | `BEACON` | empty or app data | broadcast, no ACK |
 
 `EVENT` is the only message the demo apps use; the rest is link plumbing. Payloads
-are app-defined, up to 200 bytes. The TX app sends the ASCII string `press` or `boot`.
+are app-defined, up to 200 bytes. The pad sends a 10-byte `blip_pad_state_t`
+(6 axes, buttons, pack voltage) — see `firmware/components/blip/include/blip_pad.h`.
 
 ## Pairing
 

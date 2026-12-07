@@ -25,7 +25,7 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh"
           cd "firmware/apps/${{ matrix.app }}"
-          idf.py set-target esp32c3
+          idf.py set-target esp32s3
           idf.py build
 
       - name: Report size
@@ -58,22 +58,12 @@ jobs:
           done
           echo "docs ok"
 
-  # Uncomment once hardware/kicad/blip-board exists.
+  # Uncomment once hardware/kicad/blip-pad exists.
   #
   # hardware:
-  #   name: kicad DRC + gerbers
   #   runs-on: ubuntu-latest
   #   container: kicad/kicad:8.0
   #   steps:
   #     - uses: actions/checkout@v4
-  #     - run: |
-  #         kicad-cli pcb drc --severity-error --exit-code-violations \
-  #           hardware/kicad/blip-board/blip-board.kicad_pcb
-  #     - run: |
-  #         mkdir -p out
-  #         kicad-cli pcb export gerbers -o out/ \
-  #           hardware/kicad/blip-board/blip-board.kicad_pcb
-  #     - uses: actions/upload-artifact@v4
-  #       with:
-  #         name: gerbers
-  #         path: out/
+  #     - run: kicad-cli pcb drc --exit-code-violations \
+  #         hardware/kicad/blip-pad/blip-pad.kicad_pcb

@@ -1,101 +1,101 @@
-# Layout rules (rev A)
+# Layout rules (rev B)
 
-Numbers are minimums. If DRC disagrees with this file, fix one of them deliberately.
+Board: **38 × 55 mm**, 2-layer, 1.6 mm FR4, 1 oz copper. Module 18 × 19.2 mm at the top
+edge, USB-C at the bottom, sticks left/right of the module, buttons on the bottom edge.
 
-## Stackup and board
-
-| Item | Value |
-|---|---|
-| Layers | 2 (F.Cu, B.Cu) |
-| Thickness | 1.6 mm |
-| Copper | 1 oz (35 µm) |
-| Finish | HASL lead-free (ENIG only if fine-pitch assembly struggles) |
-| Outline | 22 × 40 mm, 1 mm corner radius |
-| Mounting | 4 × M2, 2.2 mm drill, 4.5 mm pad keep-out |
-| Silkscreen | variant (`BLIP·I` / `BLIP·E`) and pin-1 marker on U1 |
+```
+        ┌───────────────────────────────────────┐
+        │      U1  ESP32-S3-WROOM-1U            │  ← antenna end
+        │  ┌─────────────────────────────┐      │
+        │  │  keep-out (`-I` only)       │      │
+        │  └─────────────────────────────┘      │
+        │  J4 (L stick)          J5 (R stick)   │
+        │  5-pin                5-pin           │
+        │                                       │
+        │  J6 pot   J7 pot  TP  TP              │
+        │                                       │
+        │      U2 buck + L1 + caps              │
+        │  J8 sw  J9 sw  SW1 SW2                │
+        │         ┌─────────────┐               │
+        │         │  USB-C  J1  │               │
+        └─────────┴─────────────┴───────────────┘
+```
 
 ## Clearances
 
 | Rule | Value |
 |---|---|
-| Min trace / space | 0.15 / 0.15 mm (use 0.2/0.2 where possible) |
+| Min trace / space | 0.15 / 0.15 mm (0.2/0.2 preferred) |
 | Min via | 0.3 mm drill / 0.6 mm pad |
-| Min drill | 0.3 mm |
-| Copper to board edge | 0.3 mm |
-| Copper to hole | 0.4 mm |
-| Qty of vias on U1 EPAD | 9 (3 × 3), 0.3/0.6, tented |
+| Copper to edge | 0.3 mm |
+| Mounting | 4 × M2, 2.2 mm drill, 4.5 mm keep-out |
 
-## Power
+## Buck layout (the only genuinely critical part)
 
-| Net | Width | Notes |
-|---|---|---|
-| VBUS / +5V | 0.5 mm | 500 mA charger + 100 mA load |
-| VBAT | 0.5 mm | 500 mA charge current |
-| +3V3 | 0.6 mm | 330 mA TX burst; keep the loop LDO → C2 → U1 short |
-| GND | pour both layers + stitching | stitch every 5 mm, and around the module |
+- **C1/C2 within 2 mm of VIN and GND**, on the same side as U2.
+- **SW node as small as possible**: U2.SW → L1 only, plus the C6 bootstrap trace.
+  Nothing else touches it. No via, no test point, no plane under it if you can help it.
+- **L1 directly at the SW pad**, output cap C3/C4 at the other end of L1.
+- **Feedback (R3/R4) taken from the output capacitor**, not from the inductor pad.
+  Keep the FB trace away from SW and from the inductor's field.
+- Ground: local pour under U2 → C1 → C3 with vias to the bottom pour; the input loop
+  (C1 + → U2 VIN → U2 GND → C1 −) must be tiny.
+- Do not route the analog or USB pair under L1.
 
-Bulk capacitance placement, in this order of importance:
+If you have never laid out a switcher: copy the TPS562201 EVM placement 1:1.
 
-1. 10 µF + 100 nF within 3 mm of `U1.3V3` (pads 3 and adjacent GND).
-2. 10 µF + 100 nF at `U2.VOUT`.
-3. 4.7 µF at `U3.VDD`/`J1.VBUS`.
-4. 1 µF at `U2.VIN`.
-
-## USB
-
-- D+/D− as a pair, ≤ 15 mm long, matched within 2 mm, no stubs, no vias if possible.
-- Ground pour under the pair on B.Cu.
-- USBLC6 between the connector and the MCU, as close to the connector as possible.
-- CC resistors (5.1 kΩ) within 5 mm of the connector, one per CC pin, each to GND.
-- Shell/shield: direct to GND with multiple vias, or 1 MΩ ∥ 1 nF if you expect ground
-  loops with a chassis. Direct is fine for a plastic case.
-- **Verify the receptacle pinout.** 16-pin USB-C parts are not pin-compatible across
-  manufacturers.
-
-## Module placement (`-I` critical)
+## Analog front end
 
 | Rule | Value |
 |---|---|
-| Module position | top edge, antenna end flush or overhanging ≤ 2 mm |
-| Copper under antenna area | **none**, any layer |
-| Components under antenna area | **none**, including on the back side |
-| Vias under antenna area | **none** |
-| Clear space in 3D from antenna | ≥ 15 mm, including enclosure, battery, screws |
-| Ground under module body | solid pour, stitched |
-| Distance, antenna to USB shell | ≥ 10 mm preferred |
-| Distance, antenna to LiPo | ≥ 15 mm, never under it |
+| 1 kΩ resistor | **at the module pin**, not at the connector |
+| 100 nF cap | at the module pin, shortest possible path to the GND pad |
+| Analog traces | ≤ 10 mm, no vias, no crossings with SW or USB |
+| Group | 6 channels on the left/bottom-left, matching pads 4–7, 12, 17 |
+| Guard | GND pour between adjacent analog traces |
+| `3V3_A` | from Q1 through FB1, with C13/C14 right at the first connector |
 
-Implement the keep-out as a **rule area** that sets `no copper fill`, `no tracks`,
-`no vias` and `no footprints` for all layers — not as a polygon you hope nobody edits.
-DRC then fails loudly when someone drops a via in it.
+The module pads for the analog groups are physically adjacent, so the bus is a straight
+fan-out — do not "improve" it by spreading the channels around the board.
 
-For `-E`: the same board, module `-1U`, no keep-out needed, but keep the pigtail
-clear of the battery and route it away from the module.
+## Digital inputs
 
-## Thermal
+Switch lines are DC and slow; 0.2 mm is plenty. Keep the 100 nF debounce cap at the
+module pin. All four are on consecutive pads (19–22): route them as a single bundle.
 
-- U1 EPAD: 9 vias, connected to the ground pour on both layers.
-- U2/U3: no special treatment; SOT-23-5 with 0.3 mm copper is enough at these currents.
-- Q1 (when fitted): 0.5 mm drain/source traces, small copper pour on the drain.
+## USB
+
+- D+/D−: ≤ 15 mm, matched within 2 mm, no stubs, ground pour underneath.
+- USBLC6 between connector and MCU, as close to the connector as possible.
+- 5.1 kΩ CC resistors within 5 mm of the connector.
+- Shell to GND with several vias.
+- USB-C sits at the bottom edge, near pads 13/14 (IO19/IO20) — that is why those pins
+  were chosen.
+
+## Module and antenna
+
+- **`-E`:** no keep-out needed, but keep the pigtail clear of the battery and away from
+  the module. Strain-relieve at the U.FL.
+- **`-I`:** the 6.3 mm of board past the `-1U` position is the antenna area. Rule area:
+  no copper, no vias, no footprints, all layers. 15 mm clear in 3D.
+- Battery must never sit under the antenna — put the pack under the sticks instead.
+- EPAD: 9 vias (3 × 3), 0.3/0.6, into the ground pour.
 
 ## Silkscreen and assembly
 
-- Pin 1 dot next to U1 pad 1, plus a corner triangle.
-- Reference designators on the top side only, 0.8 mm text, readable after assembly.
-- Fiducials: 3 × 1 mm, two on the top side diagonal, one bottom (for double-sided
-  assembly; not needed if you only assemble the top).
-- Mark the variant with a checkbox: `[ ] I   [ ] E` printed on the back — cheaper than
-  two silkscreen versions.
+- Pin 1 marker on U1 plus a corner triangle.
+- Label each connector (`L STICK`, `R STICK`, `POT1`, `POT2`, `SW1`, `SW2`) and the
+  `3V3_A`/`GND` pin 1 of every input header — hand-wiring mistakes are the most common
+  bring-up failure.
+- `[ ] I   [ ] E` checkbox on the back, so one board can serve both variants.
+- Fiducials: 3 × 1 mm.
 
-## DRC checklist before ordering
+## DRC checklist
 
-- [ ] 0 DRC errors, 0 unconnected items.
-- [ ] Antenna keep-out verified on **all** layers (F.Cu, B.Cu, and any fill).
-- [ ] All GND pads connected to the pour (check the report, don't trust the ratsnest).
-- [ ] `U1` pad 1 orientation matches the datasheet drawing.
-- [ ] USB-C pin numbering checked against the exact MPN datasheet.
-- [ ] Board outline closed, no zero-width lines, 1 mm radius.
-- [ ] Gerber + drill rendered in a viewer (KiCad's own gerber viewer or Gerbv) and
-      visually inspected: silkscreen not over pads, no text on the antenna area.
-- [ ] CPL origin set to the board origin, rotation checked for the module (0° or 180°
-      depending on your library).
+- [ ] 0 errors, 0 unconnected.
+- [ ] Buck input loop and SW node satisfy the rules above; FB from the output cap.
+- [ ] Analog pins: 1 kΩ at the pin, 100 nF at the pin, no vias.
+- [ ] Antenna keep-out verified on all layers (`-I`).
+- [ ] IO3, IO45, IO46 unconnected; IO26–37 untouched.
+- [ ] USB pair length-matched, no stubs.
+- [ ] Gerbers rendered and eyeballed; CPL rotation checked for U1 (0° or 180°).

@@ -1,62 +1,108 @@
-# Pin map
+# Pin map — rev B (`ESP32-S3-WROOM-1U-N4R8`)
 
-One board, one pin map, both roles. Firmware decides what each pin does.
+Pins are chosen by **physical position** on the module, not just by function: analog
+inputs occupy one continuous run, all digital inputs the next, then outputs. Follow
+the module counter-clockwise from the top-left corner and the board almost routes
+itself.
 
-## Connector / module pins used
+```
+                 ┌──────────────────────┐
+   IO4   pin  4 ─┤ ●                    ├─ 39  IO1        (free)
+   IO5   pin  5 ─┤                      ├─ 38  IO2        (free)
+   IO6   pin  6 ─┤      ESP32-S3        ├─ 37  IO43  UART TX
+   IO7   pin  7 ─┤      WROOM-1U        ├─ 36  IO44  UART RX
+   IO8   pin 12 ─┤                      ├─ 33  IO40  (free)
+   IO9   pin 17 ─┤                      ├─ 28  IO35  PSRAM
+   IO10  pin 18 ─┤                      ├─ 27  IO0   BOOT
+   IO11  pin 19 ─┤                      ├─ 26  IO45  strap
+   IO12  pin 20 ─┤                      ├─ 25  IO48  LED ERR
+   IO13  pin 21 ─┤                      ├─ 24  IO47  LED STAT
+   IO14  pin 22 ─┤                      ├─ 23  IO21  RAIL EN
+   IO19  pin 13 ─┤                      ├─ 16  IO46  strap
+   IO20  pin 14 ─┤                      ├─ 15  IO3   strap
+                 └──────────────────────┘
+                    pins 1-3, 8-11 above,  28-42 right side
+```
 
-| Signal | GPIO | Dir | Board connection | Notes |
+## Analog inputs — pins 4, 5, 6, 7, 12, 17, 18
+
+| Signal | GPIO | Pin | ADC | Connector |
 |---|---|---|---|---|
-| Button | **IO3** | in | push-button to GND, 100 kΩ pull-up to 3V3 | RTC GPIO: wakes TX from deep sleep (level low) |
-| LED status (green) | **IO10** | out | LED + 470 Ω to GND, active high | "packet delivered" / heartbeat |
-| LED error (red) | **IO6** | out | LED + 470 Ω to GND, active high | "no peer" / "send failed" |
-| Battery sense | **IO0** | ADC1_CH0 | 1 MΩ / 1 MΩ divider from BAT+ | optional, `ADC_ATTEN_DB_11`, 2.1 V at 4.2 V |
-| I²C SDA | **IO4** | od | test pad; 4.7 kΩ pull-up (DNP) | spare for a sensor/OLED |
-| I²C SCL | **IO5** | od | test pad; 4.7 kΩ pull-up (DNP) | spare |
-| Spare | **IO7** | — | test pad | buzzer / relay driver later |
-| UART0 TX | **IO21** | out | test pad TP_TX | 115200 8N1, mirror of console |
-| UART0 RX | **IO20** | in | test pad TP_RX | 115200 8N1 |
-| USB D− | **IO18** | — | USB-C D− via USBLC6 | native USB-Serial-JTAG |
-| USB D+ | **IO19** | — | USB-C D+ via USBLC6 | native USB-Serial-JTAG |
-| BOOT | **IO9** | in | push-button to GND | strapping: low at reset = download mode |
-| Reset | **EN** | in | push-button to GND, 10 kΩ to 3V3, 1 µF to GND | power-on reset |
-| Strap — do not load | **IO2** | — | test pad only | must be HIGH at boot |
-| Strap — do not load | **IO8** | — | test pad only | must be HIGH at boot |
-| 3V3 | — | pwr | TP_3V3 | 3.3 V rail |
-| GND | — | pwr | TP_GND | ground |
+| Left stick X | **IO4** | 4 | ADC1_CH3 | J4-3 |
+| Left stick Y | **IO5** | 5 | ADC1_CH4 | J4-4 |
+| Right stick X | **IO6** | 6 | ADC1_CH5 | J5-3 |
+| Right stick Y | **IO7** | 7 | ADC1_CH6 | J5-4 |
+| Pot 1 | **IO8** | 12 | ADC1_CH7 | J6-2 |
+| Pot 2 | **IO9** | 17 | ADC1_CH8 | J7-2 |
+| Battery sense | **IO10** | 18 | ADC1_CH9 | R12/R13 |
 
-## Pins deliberately left alone
+Pins 4–7 are four consecutive pads on the left edge: two stick connectors, four
+1 kΩ/100 nF filters, one short bus. Pins 12, 17, 18 continue the run around the
+bottom-left corner for the pots and the 2S divider.
 
-- **IO2, IO8** are ESP32-C3 strapping pins that must be high at reset. No LEDs, no
-  buttons, no capacitor to ground — only a test pad. This is why the LEDs are on IO6
-  and IO10 rather than the "obvious" IO2.
-- **IO9** is the boot-mode strap; the BOOT button only ever pulls it to GND.
-- **IO18/IO19** are the USB pins. Do not use them for anything else if you want the
-  native USB console.
+ADC1 only — ADC2 (IO11–IO20) is unavailable while Wi-Fi/ESP-NOW is running, and
+IO3 (ADC1_CH2) is a strapping pin.
 
-## Test pads
+## Digital inputs — pins 19, 20, 21, 22
 
-| Pad | Signal | Why |
-|---|---|---|
-| TP_3V3 | +3V3 | power the board from a bench supply, measure rail |
-| TP_GND | GND | scope ground |
-| TP_TX / TP_RX | IO21 / IO20 | UART log if USB is busy or broken |
-| TP_IO2 / TP_IO8 | IO2 / IO8 | verify straps are high at boot |
-| TP_ADC | IO0 | battery voltage, sanity-check the divider |
-| TP_IO7 | IO7 | spare |
+| Signal | GPIO | Pin | Connector |
+|---|---|---|---|
+| Switch 1 | **IO11** | 19 | J8 → GND, 100 kΩ pull-up |
+| Switch 2 | **IO12** | 20 | J9 → GND, 100 kΩ pull-up |
+| Left stick button | **IO13** | 21 | J4-5 |
+| Right stick button | **IO14** | 22 | J5-5 |
 
-## LED truth table (both roles)
+Four consecutive pads. All RTC-capable, so any of them can wake the chip later.
+
+## Outputs and buses
+
+| Signal | GPIO | Pin | Note |
+|---|---|---|---|
+| Analog rail enable | **IO21** | 23 | Q1 gate, active low |
+| Status LED (green) | **IO47** | 24 | 470 Ω |
+| Error LED (red) | **IO48** | 25 | 470 Ω |
+| UART0 TX / RX | **IO43 / IO44** | 37 / 36 | TP3 / TP4 |
+| USB D− / D+ | **IO19 / IO20** | 13 / 14 | USB-C, bottom-left |
+| BOOT | **IO0** | 27 | 10 kΩ pull-up + button |
+| RESET | **EN** | 3 | 10 kΩ + 1 µF + button |
+
+## Pins you must not use
+
+| Pin | Why |
+|---|---|
+| IO3 (15) | strapping — JTAG source, floating at reset |
+| IO45 (26) | strapping — VDD_SPI, must stay low for 3.3 V flash |
+| IO46 (16) | strapping — boot mode, must not be pulled high |
+| IO26–IO32 | SPI0/1 flash bus |
+| IO33–IO37 | 8 MB octal PSRAM on the `R8` part |
+| IO1, IO2 | free, but on the far corner — keep them as spares |
+| IO15–IO18 | free spares (ADC2: digital only) |
+| IO38–IO42 | free spares (digital only) |
+
+## Connectors
+
+| Ref | Pinout |
+|---|---|
+| J4, J5 (stick, 1×5) | 1 `3V3_A` · 2 `GND` · 3 X · 4 Y · 5 stick button |
+| J6, J7 (pot, 1×3) | 1 `3V3_A` · 2 wiper · 3 `GND` |
+| J8, J9 (switch, 1×2) | 1 signal · 2 `GND` |
+| J2 | XT30, 2S pack main |
+| J3 | JST-XH 3-pin, 2S balance lead (pass-through) |
+
+## Analog rail
+
+`3V3` → FB1 ferrite → **Q1 (AO3401A)** → `3V3_A` → C13 10 µF + C14 100 nF → J4–J7.
+
+R10 (100 kΩ) holds Q1's gate at 3V3, so the pot rail is **off at boot**. That is
+deliberate: the S3 requires ADC pins to be ≤1.4 V or ≥2.0 V for the first 5 ms after
+power-up, and a centred stick sits at ~1.65 V. Firmware drives IO21 low after ADC
+init to switch the rail on. It also removes the 2 mA idle draw of six 10 kΩ pots.
+
+## LED truth table
 
 | Pattern | Meaning |
 |---|---|
-| Green ×3, short | TX: packet sent and ACK'd |
-| Red ×5, long | TX: no ACK after 4 attempts (RX off / out of range) |
-| Red ×8, long | TX: no peer stored (pairing failed) |
-| Red ×2 at boot | pairing window open |
-| Green 120 ms | RX: valid EVENT received |
-| — | RX: heartbeat is logged every 10 s (no LED) |
-
-## ESP-NOW channel
-
-All boards must use the same Wi-Fi channel. Default **1**; change
-`CONFIG_BLIP_CHANNEL` in menuconfig. The channel is not discovered automatically —
-if the LEDs say "no ACK", check the channel first.
+| Green 30 ms, once per second | keyframe ACK'd (link healthy) |
+| Red 100 ms, once | keyframe not ACK'd (no peer / out of range) |
+| Red 3× at boot | pairing window open |
+| Green 3× at boot | paired, peer stored |

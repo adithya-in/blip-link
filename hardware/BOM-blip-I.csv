@@ -1,37 +1,58 @@
 Ref,Value,Footprint,Qty,MPN,Fit,Notes
-U1,ESP32-C3-MINI-1-N4X,Module 13.2x16.6mm,1,ESP32-C3-MINI-1-N4X,I,4MB flash; do not use -A ExpressLink variant
-C1,1uF,0603,1,,All,LDO input
-C2,10uF,0603,1,,All,LDO output bulk
-C3,100nF,0603,1,,All,LDO output HF
-C4,4.7uF,0603,1,,All,VBUS at charger and ESD
-C5,100nF,0603,1,,All,ADC divider filter
-C6,10uF,0603,1,,All,module bulk
-C7,100nF,0603,1,,All,module HF
-C8,1uF,0603,1,,All,EN RC
-R1,5.1k,0603,1,,All,CC1 5.1k sink
-R2,5.1k,0603,1,,All,CC2 5.1k sink
-R3,2k,0603,1,,Opt,charge current approx 500mA
-R4,1k,0603,1,,Opt,charge LED series
-R5,100k,0603,1,,Opt,Q1 gate pull-down
-R6,1M,0603,1,,Opt,battery divider top
-R7,1M,0603,1,,Opt,battery divider bottom
-R8,10k,0603,1,,All,EN pull-up
-R9,100k,0603,1,,All,button pull-up - keeps sleep current low
-R10,470R,0603,1,,All,green LED series
-R11,470R,0603,1,,All,red LED series
-R12,4.7k,0603,1,,DNP,I2C SDA pull-up
-R13,4.7k,0603,1,,DNP,I2C SCL pull-up
-D1,SS14,SMA,1,SS14,All,VBUS OR-ing diode
+U1,ESP32-S3-WROOM-1-N4R8,Module 18x25.5mm,1,ESP32-S3-WROOM-1-N4R8,I,PCB antenna; 4MB flash + 8MB octal PSRAM
+U2,TPS562201DDCR,SOT-23-6,1,TPS562201DDCR,All,2A sync buck 4.5-17V in
+L1,4.7uH 3A,Shielded 6x6mm,1,,All,Isat >= 3A
+FB1,Ferrite 600R 1A,0603,1,,All,Analog rail filter
+F1,Fuse 3A,SMD 1206,1,,All,Battery main
+D1,SS14,SMA,1,SS14,All,USB 5V OR into the buck
 D2,USBLC6-2SC6,SOT-23-6,1,USBLC6-2SC6,All,USB ESD array
-D3,LED amber 0603,0603,1,,Opt,charge status
-D4,LED green 0603,0603,1,LTST-C190KGKT,All,status LED
-D5,LED red 0603,0603,1,LTST-C190KRKT,All,error LED
-SW1,Tact 3x4mm,SMD tact switch,1,,All,reset
-SW2,Tact 3x4mm,SMD tact switch,1,,All,boot
-SW3,Tact 3x4mm,SMD tact switch,1,,All,user
-U2,AP2112K-3.3,SOT-23-5,1,AP2112K-3.3TRG1,All,600mA LDO 55uA Iq
-U3,MCP73831,SOT-23-5,1,MCP73831T-2ACI/OT,Opt,1S LiPo charger
-Q1,AO3401A,SOT-23,1,AO3401A,Opt,P-FET power path
+D3,LED green 0603,0603,1,LTST-C190KGKT,All,Status
+D4,LED red 0603,0603,1,LTST-C190KRKT,All,Error
+Q1,AO3401A,SOT-23,1,AO3401A,All,P-FET analog rail switch
 J1,USB-C 16pin,SMD USB-C 16P,1,TYPE-C-31-M-12,All,verify pinout against exact MPN datasheet
-J2,JST-PH 2pin,S2B-PH-SM4-TB,1,S2B-PH-SM4-TB,Opt,battery connector
-TP1-TP8,Test pad 1.0mm,Test pad,8,,All,3V3 GND TX RX IO2 IO8 ADC IO7
+J2,XT30 male,THT XT30,1,,All,2S pack main
+J3,JST-XH 3P,S2B-XH-SM4-TB,1,,All,2S balance lead pass-through
+J4,Header 1x5 2.54mm,THT 1x5,1,,All,Left stick: 3V3_A GND X Y SW
+J5,Header 1x5 2.54mm,THT 1x5,1,,All,Right stick
+J6,Header 1x3 2.54mm,THT 1x3,1,,All,Pot 1
+J7,Header 1x3 2.54mm,THT 1x3,1,,All,Pot 2
+J8,Header 1x2 2.54mm,THT 1x2,1,,All,Switch 1
+J9,Header 1x2 2.54mm,THT 1x2,1,,All,Switch 2
+SW1,Tact 3x4mm,SMD tact switch,1,,All,RESET
+SW2,Tact 3x4mm,SMD tact switch,1,,All,BOOT
+TP1-TP6,Test pad 1.0mm,Test pad,6,,All,3V3 GND TX RX BOOT VBAT
+C1,10uF 25V 1206,1206,1,,All,Buck input
+C2,100nF 0603,0603,1,,All,Buck input HF
+C3,22uF 10V 0805,0805,1,,All,Buck output
+C4,22uF 10V 0805,0805,1,,All,Buck output
+C5,100nF 0603,0603,1,,All,Buck output HF
+C6,100nF 0603,0603,1,,All,Bootstrap
+C7,22uF 0805,0805,1,,All,3V3 at module
+C8,10uF 0603,0603,1,,All,3V3 at module
+C9,100nF 0603,0603,1,,All,3V3 at module
+C10,1uF 0603,0603,1,,All,3V3 at module
+C11,1uF 0603,0603,1,,All,EN RC
+C12,4.7uF 0603,0603,1,,All,VBUS
+C13,10uF 0603,0603,1,,All,3V3_A bulk
+C14,100nF 0603,0603,1,,All,3V3_A HF
+C15-C20,100nF 0603,0603,6,,All,Per-axis ADC filter
+C21,100nF 0603,0603,1,,All,VBAT divider filter
+C22-C25,100nF 0603,0603,4,,All,Switch debounce
+C26,22pF 0603,0603,1,,All,Buck feedforward
+R1,10k 0603,0603,1,,All,EN pull-up
+R2,10k 0603,0603,1,,All,BOOT pull-up
+R3,100k 0603,0603,1,,All,Buck FB top
+R4,30.1k 1% 0603,0603,1,,All,Buck FB bottom
+R5,100k 0603,0603,1,,All,Buck EN pull-up
+R6,5.1k 0603,0603,1,,All,CC1
+R7,5.1k 0603,0603,1,,All,CC2
+R8,0R 0603,0603,1,,All,USB D+ series
+R9,0R 0603,0603,1,,All,USB D- series
+R10,100k 0603,0603,1,,All,Rail gate pull-up - off at boot
+R11,10k 0603,0603,1,,All,Rail gate series
+R12,1M 1% 0603,0603,1,,All,VBAT divider top
+R13,470k 1% 0603,0603,1,,All,VBAT divider bottom
+R14-R19,1k 0603,0603,6,,All,Per-axis series
+R20-R23,100k 0603,0603,4,,All,Switch pull-ups
+R24,470R 0603,0603,1,,All,Status LED
+R25,470R 0603,0603,1,,All,Error LED

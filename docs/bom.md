@@ -1,74 +1,69 @@
 # BOM and cost
 
-Two BOMs, one board. Everything is in `hardware/BOM-blip-I.csv` and
-`hardware/BOM-blip-E.csv`; this page explains the choices.
+Two BOMs, one board. See `hardware/BOM-blip-I.csv` and `hardware/BOM-blip-E.csv`;
+this page explains the choices.
 
-## What actually differs
+## What differs between variants
 
 | Ref | BLIP·I | BLIP·E |
 |---|---|---|
-| U1 | `ESP32-C3-MINI-1-N4X` | `ESP32-C3-MINI-1U-N4X` |
+| U1 | `ESP32-S3-WROOM-1-N4R8` (18 × 25.5) | `ESP32-S3-WROOM-1U-N4R8` (18 × 19.2) |
 | ANT1 | — | 2.4 GHz 2 dBi dipole, IPEX MHF1 pigtail, 10 cm |
-| J3 | — | SMA bulkhead (optional, for a panel-mount antenna) |
+| J10 | — | SMA bulkhead, optional |
 
-Everything else is identical. The `-E` BOM is the `-I` BOM plus three lines.
-
-## Optional blocks
-
-The battery path is marked `optional` in the BOM. Omit it entirely for a USB-only
-board and save ~$1.20:
-
-| Ref | Part | Why |
-|---|---|---|
-| U3 | `MCP73831T-2ACI/OT` | 1S LiPo charger, 500 mA (2 kΩ PROG) |
-| Q1 | `AO3401A` | P-FET power path: battery when USB absent, USB when present |
-| J2 | `S2B-PH-SM4-TB` | JST-PH battery connector |
-| R3 | 2 kΩ | charge current set |
-| R5 | 100 kΩ | Q1 gate pull-down |
-| R6, R7, C5 | 1 MΩ / 1 MΩ / 100 nF | battery voltage divider on IO0 |
-| D3, R4 | charge-status LED + 1 kΩ | optional, nice to have |
-
-Fit the battery block only if you fit a cell. A LiPo with no charger is a bad time.
+Everything else is identical. The `-I` board is 6.3 mm longer; the extra area is the
+PCB-antenna keep-out.
 
 ## Key parts
 
-| Part | Why this one |
+| Part | Why |
 |---|---|
-| `ESP32-C3-MINI-1` / `-1U` | certified module (no RF layout work), 4 MB flash, native USB, 15 GPIO, ~$1.9 |
-| `AP2112K-3.3` | 600 mA, 55 µA quiescent, stable with 1 µF ceramic, cheap |
-| `USBLC6-2SC6` | ESD array on D+/D−; the USB connector is the most touched part |
-| `MCP73831` | simplest 1S charger with a status pin, no inductor |
-| `AO3401A` | −4 A P-FET, low Rds, SOT-23, handles the 330 mA TX burst |
-| `SS14` | VBUS OR-ing diode; 0.3 V drop is irrelevant at 5 V |
-| 16-pin USB-C | USB 2.0 only, no SuperSpeed pins, hand-solderable |
+| `ESP32-S3-WROOM-1U-N4R8` | 39 GPIO, 10 ADC1 channels, native USB, ₹363 at Robu |
+| `TPS562201` | 2 A synchronous buck, 4.5–17 V in — 2S plus USB OR-ing in one part |
+| `4.7 µH / 3 A` inductor | buck energy storage; the only layout-sensitive part |
+| `AO3401A` | P-FET that gates the pot rail (boot-safety + 2 mA saving) |
+| `USBLC6-2SC6` | ESD on D+/D−; the USB connector is the most touched part |
+| 1 M / 470 k divider | 8.4 V → 2.69 V for the battery ADC |
 
-Avoid the `-A` (AWS ExpressLink) module variants: flash encryption is on and you
-cannot program them over USB.
+## Why a buck, not an LDO
 
-## Cost, qty 10, JLCPCB-style pricing (2026, USD)
+2S is 8.4 V. An LDO to 3.3 V at the S3's 500 mA TX peak burns **2.55 W**; a buck burns
+~0.18 W. The AMS1117 also has 5 mA quiescent, which would flatten a pack in days.
+Numbers: [`../docs/architecture.md`](architecture.md).
+
+## Cost, qty 10, India (₹, incl. GST, Dec 2026)
 
 | Line | Unit |
 |---|---|
-| Module | 1.90 |
-| PCB (2-layer, 22×40, 5 pcs) | 0.60 |
-| USB-C, ESD, LDO | 0.80 |
-| Passives, LEDs, buttons | 0.55 |
-| Battery block (optional) | 1.20 |
-| **Board, no battery** | **≈ 3.85** |
-| **Board + battery block** | **≈ 5.05** |
-| Antenna + pigtail (`-E` only) | 1.50–3.00 |
-| SMA bulkhead (`-E` only) | 1.00 |
+| ESP32-S3-WROOM-1U-N4R8 | 363 |
+| TPS562201, inductor, ferrite, fuse | 95 |
+| USB-C, ESD, passives, LEDs, tact switches | 210 |
+| Headers, XT30, JST-XH | 110 |
+| PCB (2-layer, 38 × 55, 5 pcs) | 120 |
+| Antenna + pigtail (`-E`) | 180 |
+| SMA bulkhead (`-E`, optional) | 90 |
+| **Board, `-I`** | **≈ 900** |
+| **Board, `-E`** | **≈ 1 080** |
 
-Assembly (SMT) is extra; the module is the only part that really wants a stencil and
-reflow. Hand-soldering the module is possible with hot air and a lot of flux, but the
-EPAD needs vias and patience.
+Sticks (~₹80–150 each), pots (~₹40) and panel switches (~₹40) are extra, and are the
+user's choice of feel.
 
 ## Ordering notes
 
-- Verify MPN stock and lifecycle before ordering; the passives are generic on purpose.
-- The USB-C footprint differs between 16-pin receptacles. `TYPE-C-31-M-12` is the
-  common cheap one, but **check the datasheet pin map against your symbol** — this is
-  the #1 source of "USB doesn't work" on hobby boards.
-- Ask for impedance control only if you care about USB signal quality; USB full-speed
-  at 12 Mbps is forgiving on a 2-layer 1.6 mm board. Keep D+/D− as a short, equal-length
-  pair with ground underneath.
+- **Module memory:** `N4R8` = 4 MB flash + 8 MB octal PSRAM. Flash config is 4 MB, and
+  GPIO33–37 are consumed by the PSRAM. If you find `N4` (no PSRAM) cheaper, it is a
+  drop-in — just confirm the pad layout is the same family.
+- **Do not buy the DevKit** for the PCB; it is a different footprint. A DevKit is fine
+  for proving the sticks before you commit to a board.
+- 16-pin USB-C receptacles are **not pin-compatible** across manufacturers. Check your
+  exact MPN against the symbol before routing.
+- The buck needs its input cap within ~2 mm of VIN/GND and a tight SW node. If you have
+  never laid out a switcher, copy the TPS562201 EVM layout.
+
+## Charging
+
+There is no charger on the board. A 2S pack needs 8.4 V CV **and** cell balancing:
+
+- Use a **protected 2S pack** (built-in BMS) and a proper 2S balance charger.
+- J3 is a pass-through for the balance lead so you can charge without opening the case.
+- Never charge unattended. 2S is twice the stored energy of a 1S design.
