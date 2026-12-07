@@ -30,6 +30,27 @@ edge, USB-C at the bottom, sticks left/right of the module, buttons on the botto
 | Copper to edge | 0.3 mm |
 | Mounting | 4 × M2, 2.2 mm drill, 4.5 mm keep-out |
 
+## Trace widths (1 oz copper, 10 °C rise)
+
+| Net | Width | Current | Note |
+|---|---|---|---|
+| VBAT_F (pack → buck) | 0.8 mm | 0.35 A | keep the input loop short and wide |
+| SW (U2.SW → L1) | 1.0 mm, ≤ 5 mm long | 0.5 A pulse | small copper area, no pour |
+| **+3V3 (buck → module)** | **0.5 mm** | 0.5 A peak | ≈ 15 mV drop over 30 mm |
+| +3V3 to C7/C8 | 0.5 mm | | caps within 3 mm of module pad 2 |
+| 3V3_F / 3V3_A | 0.3 mm | 2–6 mA | route away from SW |
+| LED branches | 0.2 mm | 5 mA | |
+| GND | pour both layers | — | stitch every 5 mm |
+
+- 1 oz external at 10 °C: 0.30 mm ≈ 1 A, 0.42 mm ≈ 1.5 A, 0.78 mm ≈ 2 A. The 0.5 mm trunk
+  is sized for the S3's 500 mA TX bursts, not the 150 mA average.
+- **Do not neck down at module pad 2.** It is a single 0.6 mm pad: fan in from two sides
+  or taper, so the highest-current point is not the narrowest trace.
+- Layer change on the 3V3 trunk: **two** 0.3/0.6 mm vias (one via ≈ 1 A).
+- 0.5 oz copper: double every width above.
+- Buck loop first: C1 + → U2 VIN → U2 GND → C1 − must be a few mm of wide copper. Trace
+  width is irrelevant if that loop is long.
+
 ## Buck layout (the only genuinely critical part)
 
 - **C1/C2 within 2 mm of VIN and GND**, on the same side as U2.
